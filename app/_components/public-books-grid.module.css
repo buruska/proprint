@@ -8,6 +8,16 @@
   gap: 18px;
 }
 
+.shippingNotice {
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid rgba(15, 118, 110, 0.24);
+  background: linear-gradient(90deg, rgba(217, 240, 237, 0.9), rgba(255, 255, 255, 0.9));
+  color: var(--teal-deep);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
 .topControls {
   display: flex;
   align-items: end;

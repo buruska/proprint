@@ -3,7 +3,8 @@ import path from "node:path";
 
 import { NextResponse } from "next/server";
 
-import { getAuthenticatedAdminWithPermission } from "@/lib/admin-auth";
+import { getAuthenticatedAdmin } from "@/lib/admin-auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import {
   type UploadBucketName,
   uploadBufferToStorage,
@@ -48,18 +49,18 @@ function getFileExtension(file: File) {
 }
 
 export async function POST(request: Request) {
-  const access = await getAuthenticatedAdminWithPermission("handmade");
+  const admin = await getAuthenticatedAdmin();
 
-  if (access.status === "unauthenticated") {
+  if (!admin) {
     return NextResponse.json(
       { message: "A művelethez be kell jelentkezned." },
       { status: 401 },
     );
   }
 
-  if (access.status === "forbidden") {
+  if (!hasAdminPermission(admin, "handmade") && !hasAdminPermission(admin, "events")) {
     return NextResponse.json(
-      { message: "Nincs jogosultságod a Handmade galéria képeinek feltöltéséhez." },
+      { message: "Nincs jogosultságod a Handmade vagy rendezvényképek feltöltéséhez." },
       { status: 403 },
     );
   }

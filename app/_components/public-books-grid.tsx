@@ -257,6 +257,10 @@ export function PublicBooksGrid({ books, ebooks }: PublicBooksGridProps) {
           </div>
         </div>
 
+        <p className={styles.shippingNotice}>
+          200 lejes rendelés felett a szállítás ingyenes.
+        </p>
+
         {filteredBooks.length > 0 ? (
           <div className={styles.grid}>
             {filteredBooks.map((book) => (

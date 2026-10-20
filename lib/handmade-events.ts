@@ -8,8 +8,12 @@ export type HandmadeEventListItem = {
   name: string;
   startDate: string;
   endDate: string;
+  startTime: string;
+  endTime: string;
   coordinates: string;
   address: string;
+  description: string;
+  imageUrl: string;
   website: string;
 };
 
@@ -43,8 +47,12 @@ export function serializeHandmadeEvent(event: {
   name?: string;
   startDate?: Date | string | null;
   endDate?: Date | string | null;
+  startTime?: string;
+  endTime?: string;
   coordinates?: string;
   address?: string;
+  description?: string;
+  imageUrl?: string;
   website?: string;
 }): HandmadeEventListItem {
   return {
@@ -54,8 +62,12 @@ export function serializeHandmadeEvent(event: {
       ? new Date(event.startDate).toISOString().slice(0, 10)
       : "",
     endDate: event.endDate ? new Date(event.endDate).toISOString().slice(0, 10) : "",
+    startTime: event.startTime?.trim() || "",
+    endTime: event.endTime?.trim() || "",
     coordinates: event.coordinates?.trim() || "",
     address: event.address?.trim() || "",
+    description: event.description?.trim() || "",
+    imageUrl: event.imageUrl?.trim() || "",
     website: event.website?.trim() || "",
   };
 }

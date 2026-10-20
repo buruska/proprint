@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { model, models, Schema, type InferSchemaType } from "mongoose";
 
 const handmadeEventSchema = new Schema(
@@ -16,6 +17,18 @@ const handmadeEventSchema = new Schema(
       type: Date,
       required: true,
     },
+    startTime: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 5,
+    },
+    endTime: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 5,
+    },
     expiresAt: {
       type: Date,
       required: true,
@@ -31,6 +44,18 @@ const handmadeEventSchema = new Schema(
       required: true,
       trim: true,
       maxlength: 240,
+    },
+    description: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 4000,
+    },
+    imageUrl: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 600,
     },
     website: {
       type: String,
@@ -49,6 +74,18 @@ handmadeEventSchema.index({ name: 1 });
 handmadeEventSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export type HandmadeEventDocument = InferSchemaType<typeof handmadeEventSchema>;
+
+const cachedHandmadeEventModel = models.HandmadeEvent;
+
+// Next.js can keep a previously compiled Mongoose model alive during hot reload.
+// If that model predates these fields, strict updates silently discard them.
+if (
+  cachedHandmadeEventModel &&
+  (!cachedHandmadeEventModel.schema.path("description") ||
+    !cachedHandmadeEventModel.schema.path("imageUrl"))
+) {
+  mongoose.deleteModel("HandmadeEvent");
+}
 
 export const HandmadeEventModel =
   models.HandmadeEvent || model("HandmadeEvent", handmadeEventSchema);

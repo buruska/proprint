@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import Image from "next/image";
 
 import { AdminHandmadeCoordinatePicker } from "./admin-handmade-coordinate-picker";
 import styles from "./admin-handmade-events-manager.module.css";
@@ -10,8 +11,12 @@ type HandmadeEvent = {
   name: string;
   startDate: string;
   endDate: string;
+  startTime: string;
+  endTime: string;
   coordinates: string;
   address: string;
+  description: string;
+  imageUrl: string;
   website: string;
 };
 
@@ -20,13 +25,42 @@ type EventFormState = {
   startYear: string;
   startMonth: string;
   startDay: string;
+  startTime: string;
   endYear: string;
   endMonth: string;
   endDay: string;
+  endTime: string;
   coordinates: string;
   address: string;
+  description: string;
+  imageUrl: string;
   website: string;
 };
+
+const MAX_EVENT_IMAGE_SIZE = 8 * 1024 * 1024;
+
+async function uploadEventImage(file: File) {
+  if (file.size > MAX_EVENT_IMAGE_SIZE) {
+    throw new Error("A rendezvény képe legfeljebb 8 MB méretű lehet.");
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch("/api/admin/uploads/handmade-image", {
+    method: "POST",
+    body: formData,
+  });
+  const payload = (await response.json().catch(() => null)) as
+    | { message?: string; url?: string }
+    | null;
+
+  if (!response.ok || !payload?.url) {
+    throw new Error(payload?.message ?? "A rendezvény képének feltöltése nem sikerült.");
+  }
+
+  return payload.url;
+}
 
 const EVENT_MONTH_OPTIONS = [
   { value: "01", label: "január" },
@@ -48,11 +82,15 @@ const EMPTY_FORM: EventFormState = {
   startYear: "",
   startMonth: "",
   startDay: "",
+  startTime: "",
   endYear: "",
   endMonth: "",
   endDay: "",
+  endTime: "",
   coordinates: "",
   address: "",
+  description: "",
+  imageUrl: "",
   website: "",
 };
 
@@ -74,6 +112,23 @@ function getDateParts(value: string) {
   };
 }
 
+function createNewEventForm(): EventFormState {
+  const today = new Date();
+  const year = `${today.getFullYear()}`;
+  const month = `${today.getMonth() + 1}`.padStart(2, "0");
+  const day = `${today.getDate()}`.padStart(2, "0");
+
+  return {
+    ...EMPTY_FORM,
+    startYear: year,
+    startMonth: month,
+    startDay: day,
+    endYear: year,
+    endMonth: month,
+    endDay: day,
+  };
+}
+
 function createFormFromEvent(event: HandmadeEvent): EventFormState {
   const startDate = getDateParts(event.startDate);
   const endDate = getDateParts(event.endDate);
@@ -83,11 +138,15 @@ function createFormFromEvent(event: HandmadeEvent): EventFormState {
     startYear: startDate.year,
     startMonth: startDate.month,
     startDay: startDate.day,
+    startTime: event.startTime ?? "",
     endYear: endDate.year,
     endMonth: endDate.month,
     endDay: endDate.day,
+    endTime: event.endTime ?? "",
     coordinates: event.coordinates,
     address: event.address,
+    description: event.description ?? "",
+    imageUrl: event.imageUrl ?? "",
     website: event.website,
   };
 }
@@ -106,15 +165,28 @@ function formatEventDate(value: string) {
   }).format(date);
 }
 
-function formatEventDateRange(startDate: string, endDate: string) {
+function formatEventDateRange(
+  startDate: string,
+  endDate: string,
+  startTime: string,
+  endTime: string,
+) {
   const formattedStartDate = formatEventDate(startDate);
   const formattedEndDate = formatEventDate(endDate);
 
   if (startDate === endDate) {
-    return formattedStartDate;
+    const timeRange = startTime && endTime
+      ? ` (${startTime}–${endTime})`
+      : startTime
+        ? ` (kezdés: ${startTime})`
+        : endTime
+          ? ` (zárás: ${endTime})`
+          : "";
+
+    return `${formattedStartDate}${timeRange}`;
   }
 
-  return `${formattedStartDate} - ${formattedEndDate}`;
+  return `${formattedStartDate}${startTime ? ` ${startTime}` : ""} - ${formattedEndDate}${endTime ? ` ${endTime}` : ""}`;
 }
 
 function sortHandmadeEvents(items: HandmadeEvent[]) {
@@ -245,17 +317,45 @@ export function AdminHandmadeEventsManager({
   const [form, setForm] = useState<EventFormState>(EMPTY_FORM);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [selectedImagePreviewUrl, setSelectedImagePreviewUrl] = useState("");
+  const imagePreviewUrlRef = useRef<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const [isSaving, startSavingTransition] = useTransition();
 
+  useEffect(
+    () => () => {
+      if (imagePreviewUrlRef.current) {
+        URL.revokeObjectURL(imagePreviewUrlRef.current);
+      }
+    },
+    [],
+  );
+
+  function clearSelectedImage() {
+    if (imagePreviewUrlRef.current) {
+      URL.revokeObjectURL(imagePreviewUrlRef.current);
+      imagePreviewUrlRef.current = null;
+    }
+
+    setSelectedImageFile(null);
+    setSelectedImagePreviewUrl("");
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
+    }
+  }
+
   function openCreateModal() {
+    clearSelectedImage();
     setEditingEventId(null);
-    setForm(EMPTY_FORM);
+    setForm(createNewEventForm());
     setError("");
     setFeedback("");
     setIsModalOpen(true);
   }
 
   function openEditModal(event: HandmadeEvent) {
+    clearSelectedImage();
     setEditingEventId(event.id);
     setForm(createFormFromEvent(event));
     setError("");
@@ -271,6 +371,7 @@ export function AdminHandmadeEventsManager({
     setIsModalOpen(false);
     setEditingEventId(null);
     setError("");
+    clearSelectedImage();
   }
 
   useEffect(() => {
@@ -283,6 +384,7 @@ export function AdminHandmadeEventsManager({
         setIsModalOpen(false);
         setEditingEventId(null);
         setError("");
+        clearSelectedImage();
       }
     };
 
@@ -305,6 +407,25 @@ export function AdminHandmadeEventsManager({
     if (error) {
       setError("");
     }
+  }
+
+  function handleImageSelection(file: File | null) {
+    clearSelectedImage();
+
+    if (!file) {
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    imagePreviewUrlRef.current = previewUrl;
+    setSelectedImageFile(file);
+    setSelectedImagePreviewUrl(previewUrl);
+    setError("");
+  }
+
+  function removeEventImage() {
+    clearSelectedImage();
+    updateField("imageUrl", "");
   }
 
   function updateDateYear(prefix: "start" | "end", value: string) {
@@ -362,6 +483,7 @@ export function AdminHandmadeEventsManager({
     const name = form.name.trim();
     const coordinates = form.coordinates.trim();
     const address = form.address.trim();
+    const description = form.description.trim();
     const website = form.website.trim();
     const startDateResult = buildEventDate(form.startYear, form.startMonth, form.startDay, "kezdő dátum");
 
@@ -385,6 +507,11 @@ export function AdminHandmadeEventsManager({
       return;
     }
 
+    if (startDate === endDate && form.startTime && form.endTime && form.endTime < form.startTime) {
+      setError("A záró óra nem lehet korábbi, mint a kezdő óra.");
+      return;
+    }
+
     const isEditing = Boolean(editingEventId);
     const requestUrl = isEditing
       ? `/api/admin/handmade/${editingEventId}`
@@ -393,6 +520,14 @@ export function AdminHandmadeEventsManager({
 
     startSavingTransition(async () => {
       try {
+        let imageUrl = form.imageUrl.trim();
+
+        if (selectedImageFile) {
+          imageUrl = await uploadEventImage(selectedImageFile);
+          updateField("imageUrl", imageUrl);
+          clearSelectedImage();
+        }
+
         const response = await fetch(requestUrl, {
           method: requestMethod,
           headers: {
@@ -402,8 +537,12 @@ export function AdminHandmadeEventsManager({
             name,
             startDate,
             endDate,
+            startTime: form.startTime,
+            endTime: form.endTime,
             coordinates,
             address,
+            description,
+            imageUrl,
             website,
           }),
         });
@@ -438,11 +577,16 @@ export function AdminHandmadeEventsManager({
             (isEditing ? "A rendezvény adatai frissültek." : "A rendezvény felkerült a listára."),
         );
         setForm(EMPTY_FORM);
+        clearSelectedImage();
         setError("");
         setEditingEventId(null);
         setIsModalOpen(false);
-      } catch {
-        setError("A rendezvény mentése közben hiba történt. Próbáld meg újra.");
+      } catch (saveError) {
+        setError(
+          saveError instanceof Error
+            ? saveError.message
+            : "A rendezvény mentése közben hiba történt. Próbáld meg újra.",
+        );
       }
     });
   }
@@ -494,6 +638,7 @@ export function AdminHandmadeEventsManager({
   }
 
   const isEditing = Boolean(editingEventId);
+  const eventImagePreviewUrl = selectedImagePreviewUrl || form.imageUrl;
 
   return (
     <>
@@ -553,7 +698,7 @@ export function AdminHandmadeEventsManager({
                   <div className={styles.eventMeta}>
                     <div>
                       <p className={styles.eventLabel}>Időpont</p>
-                      <p>{formatEventDateRange(item.startDate, item.endDate)}</p>
+                      <p>{formatEventDateRange(item.startDate, item.endDate, item.startTime, item.endTime)}</p>
                     </div>
                     <div>
                       <p className={styles.eventLabel}>Koordináták</p>
@@ -563,6 +708,24 @@ export function AdminHandmadeEventsManager({
                       <p className={styles.eventLabel}>Cím</p>
                       <p>{item.address}</p>
                     </div>
+                    {item.description ? (
+                      <div className={styles.eventMetaWide}>
+                        <p className={styles.eventLabel}>Leírás</p>
+                        <p>{item.description}</p>
+                      </div>
+                    ) : null}
+                    {item.imageUrl ? (
+                      <div className={styles.eventMetaWide}>
+                        <Image
+                          src={item.imageUrl}
+                          alt={`${item.name} képe`}
+                          width={480}
+                          height={270}
+                          unoptimized
+                          className={styles.eventImage}
+                        />
+                      </div>
+                    ) : null}
                     {item.website ? (
                       <div className={styles.eventMetaWide}>
                         <p className={styles.eventLabel}>Weboldal</p>
@@ -681,6 +844,16 @@ export function AdminHandmadeEventsManager({
                       </select>
                     </label>
                   </div>
+                  <label className={styles.dateSubField}>
+                    <span>Kezdő óra (nem kötelező)</span>
+                    <input
+                      type="time"
+                      value={form.startTime}
+                      onChange={(event) => updateField("startTime", event.target.value)}
+                      className={styles.modalInput}
+                      disabled={isSaving}
+                    />
+                  </label>
                 </div>
 
                 <div className={styles.modalField}>
@@ -743,6 +916,16 @@ export function AdminHandmadeEventsManager({
                       </select>
                     </label>
                   </div>
+                  <label className={styles.dateSubField}>
+                    <span>Záró óra (nem kötelező)</span>
+                    <input
+                      type="time"
+                      value={form.endTime}
+                      onChange={(event) => updateField("endTime", event.target.value)}
+                      className={styles.modalInput}
+                      disabled={isSaving}
+                    />
+                  </label>
                 </div>
 
                 <div className={`${styles.modalField} ${styles.modalFieldWide} ${styles.coordinateField}`}>
@@ -754,9 +937,11 @@ export function AdminHandmadeEventsManager({
                   <input
                     type="text"
                     value={form.coordinates}
+                    onChange={(event) => updateField("coordinates", event.target.value)}
                     className={`${styles.modalInput} ${styles.coordinatePreview}`}
-                    placeholder="A kiválasztott koordináta itt jelenik meg"
-                    readOnly
+                    placeholder="Például 46.366551, 25.799790"
+                    aria-label="Koordináták kézi megadása"
+                    disabled={isSaving}
                   />
                 </div>
 
@@ -771,6 +956,53 @@ export function AdminHandmadeEventsManager({
                     disabled={isSaving}
                   />
                 </label>
+
+                <label className={`${styles.modalField} ${styles.modalFieldWide}`}>
+                  <span>Leírás (nem kötelező)</span>
+                  <textarea
+                    value={form.description}
+                    onChange={(event) => updateField("description", event.target.value)}
+                    className={styles.modalTextarea}
+                    rows={4}
+                    maxLength={4000}
+                    disabled={isSaving}
+                  />
+                </label>
+
+                <div className={`${styles.modalField} ${styles.modalFieldWide}`}>
+                  <label className={styles.imageUploadLabel}>
+                    <span>Kép (nem kötelező)</span>
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                      className={styles.modalInput}
+                      onChange={(event) => handleImageSelection(event.currentTarget.files?.[0] ?? null)}
+                      disabled={isSaving}
+                    />
+                  </label>
+                  <p className={styles.imageUploadHint}>Egy JPG, PNG, WEBP, GIF vagy AVIF kép tölthető fel, legfeljebb 8 MB méretben.</p>
+                  {eventImagePreviewUrl ? (
+                    <div className={styles.imageUploadPreview}>
+                      <Image
+                        src={eventImagePreviewUrl}
+                        alt={form.name ? `${form.name} képe` : "Rendezvény képe"}
+                        width={720}
+                        height={405}
+                        unoptimized
+                        className={styles.eventImage}
+                      />
+                      <button
+                        type="button"
+                        className={styles.removeImageButton}
+                        onClick={removeEventImage}
+                        disabled={isSaving}
+                      >
+                        Kép eltávolítása
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
 
                 <label className={`${styles.modalField} ${styles.modalFieldWide}`}>
                   <span>Weboldal</span>

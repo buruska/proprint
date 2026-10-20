@@ -85,10 +85,9 @@ export function AdminHandmadeCoordinatePicker({
 
       mapRef.current = map;
 
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> közreműködők &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        maxZoom: 20,
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> közreműködők',
+        maxZoom: 19,
       }).addTo(map);
 
       const initialCoordinates = parseCoordinates(valueRef.current);
@@ -122,6 +121,8 @@ export function AdminHandmadeCoordinatePicker({
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+
     void (async () => {
       const map = mapRef.current;
 
@@ -138,6 +139,11 @@ export function AdminHandmadeCoordinatePicker({
       }
 
       const L = await import("leaflet");
+
+      if (cancelled || mapRef.current !== map) {
+        return;
+      }
+
       const pinIcon = L.divIcon({
         className: styles.pinRoot,
         html: `<span class="${styles.pin}"></span>`,
@@ -150,13 +156,19 @@ export function AdminHandmadeCoordinatePicker({
       } else {
         markerRef.current.setLatLng(coordinates);
       }
+
+      map.panTo(coordinates);
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [value]);
 
   return (
     <div className={styles.root}>
       <div ref={containerRef} className={styles.map} aria-label="Koordináta kiválasztó térkép" />
-      <p className={styles.helper}>Kattints arra a pontra, ahol a rendezvény lesz, és a koordináta automatikusan kitöltődik.</p>
+      <p className={styles.helper}>Kattints a térképre, vagy írd be kézzel a koordinátákat (szélesség, hosszúság).</p>
     </div>
   );
 }

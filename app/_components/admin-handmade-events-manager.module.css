@@ -140,6 +140,55 @@
   color: var(--text);
 }
 
+.modalTextarea {
+  width: 100%;
+  min-height: 112px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  background: white;
+  color: var(--text);
+  resize: vertical;
+  font: inherit;
+  font-weight: 400;
+}
+
+.imageUploadLabel {
+  display: grid;
+  gap: 6px;
+}
+
+.imageUploadHint {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.imageUploadPreview {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.eventImage {
+  display: block;
+  width: min(100%, 480px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid rgba(167, 198, 192, 0.65);
+  border-radius: 10px;
+}
+
+.removeImageButton {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  background: white;
+  color: var(--text-soft);
+  font-weight: 700;
+}
+
 .dateFields {
   display: grid;
   grid-template-columns: 1.1fr 1fr 0.9fr;

@@ -5,7 +5,7 @@
   "description": "Book publisher storefront and admin prototype built with Next.js.",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint ."
   },

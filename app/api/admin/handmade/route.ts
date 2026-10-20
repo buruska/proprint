@@ -9,13 +9,18 @@ import {
 } from "@/lib/handmade-events";
 import { connectToDatabase } from "@/lib/mongodb";
 import { HandmadeEventModel } from "@/lib/models/handmade-event";
+import { extractManagedContentImageFileId } from "@/lib/upload-url";
 
 type CreatePayload = {
   name?: unknown;
   startDate?: unknown;
   endDate?: unknown;
+  startTime?: unknown;
+  endTime?: unknown;
   coordinates?: unknown;
   address?: unknown;
+  description?: unknown;
+  imageUrl?: unknown;
   website?: unknown;
 };
 
@@ -35,6 +40,10 @@ function createUnauthorizedResponse(status: "unauthenticated" | "forbidden") {
 
 function isValidDateInput(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function isValidTimeInput(value: string) {
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
 function isValidUrl(value: string) {
@@ -102,6 +111,20 @@ export async function POST(request: Request) {
     );
   }
 
+  if (
+    (payload.startTime !== undefined && payload.startTime !== null && typeof payload.startTime !== "string") ||
+    (payload.endTime !== undefined && payload.endTime !== null && typeof payload.endTime !== "string")
+  ) {
+    return NextResponse.json({ message: "Az időpont formátuma érvénytelen." }, { status: 400 });
+  }
+
+  const startTime = typeof payload.startTime === "string" ? payload.startTime.trim() : "";
+  const endTime = typeof payload.endTime === "string" ? payload.endTime.trim() : "";
+
+  if ((startTime && !isValidTimeInput(startTime)) || (endTime && !isValidTimeInput(endTime))) {
+    return NextResponse.json({ message: "Az időpontot óra:perc formátumban add meg." }, { status: 400 });
+  }
+
   if (typeof payload.coordinates !== "string" || !payload.coordinates.trim()) {
     return NextResponse.json(
       { message: "Jelöld ki a rendezvény helyét a térképen." },
@@ -114,6 +137,24 @@ export async function POST(request: Request) {
       { message: "Add meg a rendezvény címét." },
       { status: 400 },
     );
+  }
+
+  if (
+    (payload.description !== undefined && payload.description !== null && typeof payload.description !== "string") ||
+    (payload.imageUrl !== undefined && payload.imageUrl !== null && typeof payload.imageUrl !== "string")
+  ) {
+    return NextResponse.json({ message: "A leírás vagy a rendezvény képe érvénytelen." }, { status: 400 });
+  }
+
+  const description = typeof payload.description === "string" ? payload.description.trim() : "";
+  const imageUrl = typeof payload.imageUrl === "string" ? payload.imageUrl.trim() : "";
+
+  if (description.length > 4000) {
+    return NextResponse.json({ message: "A leírás legfeljebb 4000 karakter lehet." }, { status: 400 });
+  }
+
+  if (imageUrl && !extractManagedContentImageFileId(imageUrl)) {
+    return NextResponse.json({ message: "A rendezvény képe érvénytelen." }, { status: 400 });
   }
 
   if (payload.website !== undefined && payload.website !== null && typeof payload.website !== "string") {
@@ -149,15 +190,26 @@ export async function POST(request: Request) {
     );
   }
 
+  if (startDate.getTime() === endDate.getTime() && startTime && endTime && endTime < startTime) {
+    return NextResponse.json(
+      { message: "A záró óra nem lehet korábbi, mint a kezdő óra." },
+      { status: 400 },
+    );
+  }
+
   await connectToDatabase();
 
   const createdEvent = await HandmadeEventModel.create({
     name: payload.name.trim(),
     startDate,
     endDate,
+    startTime,
+    endTime,
     expiresAt: computeHandmadeEventExpiresAt(endDate),
     coordinates: payload.coordinates.trim(),
     address: payload.address.trim(),
+    description,
+    imageUrl,
     website: trimmedWebsite,
   });
 

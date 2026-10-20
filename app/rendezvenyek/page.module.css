@@ -5,6 +5,9 @@
 }
 
 .mapFrameWrap {
+  position: relative;
+  min-height: 480px;
+  height: 100%;
   overflow: hidden;
   border: 1px solid rgba(167, 198, 192, 0.55);
   background: rgba(255, 255, 255, 0.92);
@@ -14,8 +17,11 @@
 .locationCard {
   display: grid;
   align-content: start;
+  min-height: 0;
+  max-height: 620px;
   gap: 10px;
   padding: 28px;
+  overflow: hidden;
   border: 1px solid rgba(167, 198, 192, 0.55);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(244, 249, 248, 0.92));
@@ -24,6 +30,7 @@
 
 .eventsBlock {
   display: grid;
+  min-height: 0;
   gap: 12px;
 }
 
@@ -36,15 +43,81 @@
 
 .eventsList {
   display: grid;
+  min-height: 0;
+  max-height: 480px;
   gap: 12px;
   margin: 0;
-  padding: 0;
+  padding: 0 8px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   list-style: none;
+}
+
+.searchInput {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid rgba(167, 198, 192, 0.85);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.searchInput:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .eventItem {
   display: grid;
   gap: 4px;
+}
+
+.eventSelectButton {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.eventSelectButton:hover .eventName,
+.eventSelectButton:focus-visible .eventName {
+  text-decoration: underline;
+}
+
+.eventSelectButton:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 4px;
+}
+
+.eventImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 4px 0;
+  border: 1px solid rgba(167, 198, 192, 0.55);
+  object-fit: cover;
 }
 
 .eventLink,
@@ -60,11 +133,28 @@
   text-decoration: underline;
 }
 
+.eventWebsiteLink {
+  color: var(--teal-deep);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .eventDate {
   margin: 0;
   color: var(--text-soft);
   font-size: 0.9rem;
   line-height: 1.55;
+}
+
+.eventDescription {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
 }
 
 .emptyEvents {
@@ -74,12 +164,92 @@
   line-height: 1.6;
 }
 
+.eventModalBackdrop {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(9, 27, 29, 0.68);
+}
+
+.eventModal {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 720px);
+  max-height: min(820px, calc(100vh - 40px));
+  padding: clamp(20px, 4vw, 36px);
+  overflow-y: auto;
+  border: 1px solid rgba(167, 198, 192, 0.8);
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+}
+
+.eventModalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.eventModalTitle {
+  margin: 0;
+  color: var(--teal-deep);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  line-height: 1.25;
+}
+
+.eventModalClose {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(167, 198, 192, 0.9);
+  background: #fff;
+  color: var(--teal-deep);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.eventModalDate,
+.eventModalAddress,
+.eventModalDescription {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.eventModalDate {
+  color: var(--text-soft);
+}
+
+.eventModalImage {
+  display: block;
+  width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+  background: #f4f9f8;
+}
+
 @media (max-width: 760px) {
   .mapPanel {
     grid-template-columns: 1fr;
   }
 
+  .mapFrameWrap {
+    height: auto;
+    min-height: 360px;
+  }
+
   .locationCard {
+    max-height: 560px;
     padding: 22px;
+  }
+
+  .eventsList {
+    max-height: 420px;
   }
 }
