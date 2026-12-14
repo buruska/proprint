@@ -65,7 +65,7 @@ type UploadPart = Record<string, unknown> & {
   uploadId: string;
   chunkIndex: number;
   size: number;
-  data: Buffer;
+  data: unknown;
   expiresAt: Date;
 };
 
@@ -161,6 +161,45 @@ async function findOwnedSession(uploadId: string, adminId: string) {
   }
 
   return session;
+}
+
+function toChunkBuffer(value: unknown): Buffer | null {
+  if (Buffer.isBuffer(value)) {
+    return value;
+  }
+
+  if (value instanceof Uint8Array) {
+    return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+  }
+
+  if (value && typeof value === "object") {
+    const binary = value as {
+      _bsontype?: string;
+      buffer?: Uint8Array;
+      position?: number;
+      value?: (asRaw?: boolean) => Uint8Array | string;
+    };
+
+    if (binary._bsontype === "Binary") {
+      if (typeof binary.value === "function") {
+        const bytes = binary.value(true);
+        return typeof bytes === "string" ? Buffer.from(bytes, "binary") : Buffer.from(bytes);
+      }
+
+      if (binary.buffer instanceof Uint8Array) {
+        const length = typeof binary.position === "number"
+          ? binary.position
+          : binary.buffer.byteLength;
+        return Buffer.from(
+          binary.buffer.buffer,
+          binary.buffer.byteOffset,
+          Math.min(length, binary.buffer.byteLength),
+        );
+      }
+    }
+  }
+
+  return null;
 }
 
 export async function POST(request: Request) {
@@ -365,12 +404,18 @@ export async function PATCH(request: Request) {
     let expectedIndex = 0;
 
     for await (const part of cursor) {
-      if (part.chunkIndex !== expectedIndex || !Buffer.isBuffer(part.data)) {
+      const chunk = toChunkBuffer(part.data);
+
+      if (
+        part.chunkIndex !== expectedIndex ||
+        !chunk ||
+        chunk.byteLength !== part.size
+      ) {
         throw new Error("A feltöltött fájlrészek hiányosak vagy sérültek.");
       }
 
       expectedIndex += 1;
-      yield part.data;
+      yield chunk;
     }
 
     if (expectedIndex !== expectedChunkCount) {
@@ -392,7 +437,8 @@ export async function PATCH(request: Request) {
         kind: "ebook",
       },
     });
-  } catch {
+  } catch (error) {
+    console.error("E-könyv feltöltésének összeállítása sikertelen:", error);
     return NextResponse.json(
       { message: "A fájl összeállítása nem sikerült. Próbáld meg újra a feltöltést." },
       { status: 500 },
