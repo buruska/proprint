@@ -319,12 +319,20 @@
 
 .ebooksModalPanel {
   width: min(760px, 100%);
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
   text-align: left;
 }
 
 .ebooksList {
   display: grid;
+  min-height: 0;
   gap: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .ebookCard {
@@ -396,6 +404,8 @@
 
 @media (max-width: 560px) {
   .ebooksModalPanel {
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
     padding: 56px 18px 24px;
   }
 
