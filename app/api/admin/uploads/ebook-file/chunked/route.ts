@@ -357,9 +357,11 @@ export async function PATCH(request: Request) {
 
   const config = FORMAT_CONFIG[session.format];
   const fileName = `${Date.now()}-${randomUUID()}.${config.extension}`;
+  const uploadSessionId = session._id;
+  const expectedChunkCount = session.totalChunks;
 
   async function* readChunks() {
-    const cursor = parts.find({ uploadId: session._id }).sort({ chunkIndex: 1 });
+    const cursor = parts.find({ uploadId: uploadSessionId }).sort({ chunkIndex: 1 });
     let expectedIndex = 0;
 
     for await (const part of cursor) {
@@ -371,7 +373,7 @@ export async function PATCH(request: Request) {
       yield part.data;
     }
 
-    if (expectedIndex !== session.totalChunks) {
+    if (expectedIndex !== expectedChunkCount) {
       throw new Error("A feltöltött fájlrészek hiányosak vagy sérültek.");
     }
   }
