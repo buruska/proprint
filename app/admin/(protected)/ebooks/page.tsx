@@ -16,7 +16,7 @@ export default async function AdminEbooksPage() {
   await connectToDatabase();
 
   const ebooks = await EbookModel.find({})
-    .select("title author coverImageUrl pdfUrl epubUrl mobiUrl status createdAt")
+    .select("title author coverImageUrl pdfUrl epubUrl mobiUrl status sortOrder createdAt")
     .sort({ createdAt: -1, title: 1 })
     .lean();
 
@@ -31,6 +31,7 @@ export default async function AdminEbooksPage() {
     status: EBOOK_STATUS_VALUES.includes(ebook.status as EbookStatus)
       ? (ebook.status as EbookStatus)
       : "draft",
+    sortOrder: typeof ebook.sortOrder === "number" ? ebook.sortOrder : null,
     createdAt: ebook.createdAt ? new Date(ebook.createdAt).toISOString() : "",
   }));
 

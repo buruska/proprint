@@ -146,6 +146,20 @@ export async function PATCH(
     }
 
     updates.status = payload.status;
+
+    if (payload.status === "published" && currentEbook.status !== "published") {
+      const lastOrderedEbook = await EbookModel.findOne({
+        status: "published",
+        sortOrder: { $type: "number" },
+      })
+        .sort({ sortOrder: -1 })
+        .select("sortOrder")
+        .lean();
+
+      updates.sortOrder = typeof lastOrderedEbook?.sortOrder === "number"
+        ? lastOrderedEbook.sortOrder + 1
+        : await EbookModel.countDocuments({ status: "published" });
+    }
   }
 
   const nextPdfUrl = typeof updates.pdfUrl === "string" ? updates.pdfUrl : currentEbook.pdfUrl ?? "";
@@ -188,6 +202,11 @@ export async function PATCH(
 
   return NextResponse.json({
     message: "Az e-könyv adatai sikeresen frissültek.",
+    ebook: {
+      id: updatedEbook._id.toString(),
+      status: updatedEbook.status,
+      sortOrder: typeof updatedEbook.sortOrder === "number" ? updatedEbook.sortOrder : null,
+    },
   });
 }
 

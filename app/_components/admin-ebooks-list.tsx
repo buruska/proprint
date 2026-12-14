@@ -21,6 +21,7 @@ type AdminEbookListItem = {
   epubUrl: string;
   mobiUrl: string;
   status: EbookStatus;
+  sortOrder: number | null;
   createdAt: string;
 };
 
@@ -103,6 +104,24 @@ function formatCreatedAt(value: string) {
 
 function sortAdminEbooks(items: AdminEbookListItem[]) {
   return [...items].sort((left, right) => {
+    if (left.status !== right.status) {
+      return left.status === "draft" ? -1 : 1;
+    }
+
+    if (left.status === "published") {
+      if (left.sortOrder !== null && right.sortOrder !== null) {
+        return left.sortOrder - right.sortOrder;
+      }
+
+      if (left.sortOrder === null && right.sortOrder !== null) {
+        return -1;
+      }
+
+      if (left.sortOrder !== null && right.sortOrder === null) {
+        return 1;
+      }
+    }
+
     const createdAtComparison = (right.createdAt || "").localeCompare(left.createdAt || "");
 
     if (createdAtComparison !== 0) {
@@ -142,6 +161,8 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
   const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; title: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState("");
+  const [pendingStatusId, setPendingStatusId] = useState("");
+  const [isReordering, setIsReordering] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [uploadingFormat, setUploadingFormat] = useState<EbookFileFormat | "">("");
   const [isPending, startTransition] = useTransition();
@@ -158,7 +179,10 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
     ? null
     : ebooks.find((ebook) => ebook.id === editingEbookId) ?? null;
   const isEditorBusy = isSaving || isUploadingCover || uploadingFormat.length > 0 || isPending;
-  const isDeleteBusy = Boolean(pendingDeleteId) || isPending;
+  const isListBusy = Boolean(pendingDeleteId || pendingStatusId || isReordering) ||
+    isPending || isEditorOpen || isDeleteOpen;
+  const draftEbooks = ebooks.filter((ebook) => ebook.status === "draft");
+  const publishedEbooks = ebooks.filter((ebook) => ebook.status === "published");
 
   useEffect(() => {
     if (!isOverlayOpen) {
@@ -496,6 +520,7 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
           epubUrl: trimmedEpubUrl,
           mobiUrl: trimmedMobiUrl,
           status: form.status,
+          sortOrder: null,
           createdAt: new Date().toISOString(),
         };
 
@@ -514,6 +539,7 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
                     epubUrl: trimmedEpubUrl,
                     mobiUrl: trimmedMobiUrl,
                     status: form.status,
+                    sortOrder: payload?.ebook?.sortOrder ?? ebook.sortOrder,
                   }
                 : ebook,
             ),
@@ -540,6 +566,98 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
       );
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleToggleStatus(ebook: AdminEbookListItem) {
+    const nextStatus: EbookStatus = ebook.status === "draft" ? "published" : "draft";
+    setFeedback("");
+    setPendingStatusId(ebook.id);
+
+    try {
+      const response = await fetch(`/api/admin/ebooks/${ebook.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { message?: string; ebook?: { sortOrder?: number | null } }
+        | null;
+
+      if (!response.ok) {
+        setFeedback(payload?.message ?? "Az e-könyv státuszának módosítása nem sikerült.");
+        return;
+      }
+
+      setEbooks((current) => sortAdminEbooks(current.map((item) =>
+        item.id === ebook.id
+          ? {
+              ...item,
+              status: nextStatus,
+              sortOrder: payload?.ebook?.sortOrder ?? item.sortOrder,
+            }
+          : item,
+      )));
+      setFeedback(nextStatus === "published"
+        ? "Az e-könyv publikálva lett."
+        : "Az e-könyv vázlatba került.");
+      startTransition(() => {
+        router.refresh();
+      });
+    } catch {
+      setFeedback("Hálózati hiba történt a státusz módosítása közben.");
+    } finally {
+      setPendingStatusId("");
+    }
+  }
+
+  async function movePublishedEbook(ebookId: string, direction: -1 | 1) {
+    const currentPublished = ebooks.filter((ebook) => ebook.status === "published");
+    const currentIndex = currentPublished.findIndex((ebook) => ebook.id === ebookId);
+    const nextIndex = currentIndex + direction;
+
+    if (currentIndex < 0 || nextIndex < 0 || nextIndex >= currentPublished.length || isReordering) {
+      return;
+    }
+
+    const previousEbooks = ebooks;
+    const nextPublished = [...currentPublished];
+    [nextPublished[currentIndex], nextPublished[nextIndex]] = [
+      nextPublished[nextIndex],
+      nextPublished[currentIndex],
+    ];
+    const nextEbooks = sortAdminEbooks([
+      ...ebooks.filter((ebook) => ebook.status === "draft"),
+      ...nextPublished.map((ebook, sortOrder) => ({ ...ebook, sortOrder })),
+    ]);
+
+    setEbooks(nextEbooks);
+    setFeedback("");
+    setIsReordering(true);
+
+    try {
+      const response = await fetch("/api/admin/ebooks/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ebookIds: nextPublished.map((ebook) => ebook.id) }),
+      });
+      const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+
+      if (!response.ok) {
+        setEbooks(previousEbooks);
+        setFeedback(payload?.message ?? "A sorrend mentése nem sikerült.");
+        return;
+      }
+
+      setFeedback(payload?.message ?? "A publikált e-könyvek sorrendje mentve lett.");
+      startTransition(() => {
+        router.refresh();
+      });
+    } catch {
+      setEbooks(previousEbooks);
+      setFeedback("Hálózati hiba történt a sorrend mentése közben.");
+    } finally {
+      setIsReordering(false);
     }
   }
 
@@ -579,6 +697,105 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
     }
   }
 
+  function renderEbookCard(ebook: AdminEbookListItem, publishedIndex?: number) {
+    const isDeleting = pendingDeleteId === ebook.id;
+    const isChangingStatus = pendingStatusId === ebook.id;
+    const isPublished = ebook.status === "published";
+
+    return (
+      <article
+        key={ebook.id}
+        className={`${styles.card} ${ebook.status === "draft" ? styles.draftCard : ""}`}
+      >
+        <div className={styles.coverWrap}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ebook.coverImageUrl || "/book-placeholder.svg"}
+            alt={`${ebook.title} borító`}
+            className={styles.cover}
+          />
+        </div>
+
+        <div className={styles.meta}>
+          <p className={styles.author}>{ebook.author || "Szerző nincs megadva"}</p>
+          <h4 className={styles.title}>{ebook.title}</h4>
+          <div className={styles.details}>
+            <span>Státusz: {EBOOK_STATUS_LABELS[ebook.status]}</span>
+            {ebook.createdAt ? <span>{formatCreatedAt(ebook.createdAt)}</span> : null}
+          </div>
+          <div className={styles.fileLinks}>
+            {ebook.pdfUrl ? (
+              <a href={ebook.pdfUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>
+                PDF
+              </a>
+            ) : null}
+            {ebook.epubUrl ? (
+              <a href={ebook.epubUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>
+                EPUB
+              </a>
+            ) : null}
+            {ebook.mobiUrl ? (
+              <a href={ebook.mobiUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>
+                MOBI/OPF
+              </a>
+            ) : null}
+          </div>
+        </div>
+
+        <div className={styles.cardActions}>
+          <button
+            type="button"
+            className={styles.statusButton}
+            onClick={() => void handleToggleStatus(ebook)}
+            disabled={isListBusy}
+          >
+            {isChangingStatus ? "Mentés..." : isPublished ? "Vázlatba helyezés" : "Publikálás"}
+          </button>
+          {isPublished ? (
+            <div className={styles.orderButtons} aria-label={`${ebook.title} sorrendje`}>
+              <button
+                type="button"
+                className={styles.orderButton}
+                onClick={() => void movePublishedEbook(ebook.id, -1)}
+                disabled={isListBusy || publishedIndex === 0}
+                aria-label={`${ebook.title} mozgatása fel`}
+                title="Mozgatás fel"
+              >
+                Fel
+              </button>
+              <button
+                type="button"
+                className={styles.orderButton}
+                onClick={() => void movePublishedEbook(ebook.id, 1)}
+                disabled={isListBusy || publishedIndex === publishedEbooks.length - 1}
+                aria-label={`${ebook.title} mozgatása le`}
+                title="Mozgatás le"
+              >
+                Le
+              </button>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className={styles.editButton}
+            onClick={() => openEditModal(ebook)}
+            disabled={isListBusy || isDeleting}
+          >
+            Módosítás
+          </button>
+          <button
+            type="button"
+            className={styles.deleteButton}
+            onClick={() => openDeleteModal(ebook)}
+            disabled={isListBusy || isDeleting}
+          >
+            {isDeleting ? "Törlés..." : "Törlés"}
+          </button>
+        </div>
+      </article>
+    );
+  }
+
   return (
     <div className={styles.layout}>
       <div className="admin-card">
@@ -586,7 +803,7 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
           <div>
             <p className="eyebrow">E-könyvek</p>
             <h3>Adatbázisban tárolt e-könyvek</h3>
-            <p>Ez a nézet jelenleg listázza az adatbázisban található e-könyveket.</p>
+            <p>A vázlatok felül, a publikált e-könyvek alul jelennek meg.</p>
           </div>
           <button type="button" className={styles.primaryButton} onClick={openCreateModal}>
             E-könyv feltöltése
@@ -598,68 +815,28 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
         {ebooks.length === 0 ? (
           <p className={styles.empty}>Még nincs feltöltött e-könyv.</p>
         ) : (
-          <div className={styles.list}>
-            {ebooks.map((ebook) => {
-              const isDeleting = pendingDeleteId === ebook.id;
+          <div className={styles.ebookGroups}>
+            {draftEbooks.length > 0 ? (
+              <section className={styles.ebookGroup} aria-labelledby="draft-ebooks-heading">
+                <h4 id="draft-ebooks-heading" className={styles.ebookGroupTitle}>
+                  Vázlatok <span>({draftEbooks.length})</span>
+                </h4>
+                <div className={styles.list}>
+                  {draftEbooks.map((ebook) => renderEbookCard(ebook))}
+                </div>
+              </section>
+            ) : null}
 
-              return (
-                <article key={ebook.id} className={styles.card}>
-                  <div className={styles.coverWrap}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={ebook.coverImageUrl || "/book-placeholder.svg"}
-                      alt={`${ebook.title} borító`}
-                      className={styles.cover}
-                    />
-                  </div>
-
-                  <div className={styles.meta}>
-                    <p className={styles.author}>{ebook.author || "Szerző nincs megadva"}</p>
-                    <h4 className={styles.title}>{ebook.title}</h4>
-                    <div className={styles.details}>
-                      <span>Státusz: {EBOOK_STATUS_LABELS[ebook.status]}</span>
-                      {ebook.createdAt ? <span>{formatCreatedAt(ebook.createdAt)}</span> : null}
-                    </div>
-                    <div className={styles.fileLinks}>
-                      {ebook.pdfUrl ? (
-                        <a href={ebook.pdfUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>
-                          PDF
-                        </a>
-                      ) : null}
-                      {ebook.epubUrl ? (
-                        <a href={ebook.epubUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>
-                          EPUB
-                        </a>
-                      ) : null}
-                      {ebook.mobiUrl ? (
-                        <a href={ebook.mobiUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>
-                          MOBI/OPF
-                        </a>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className={styles.cardActions}>
-                    <button
-                      type="button"
-                      className={styles.editButton}
-                      onClick={() => openEditModal(ebook)}
-                      disabled={isDeleting || isEditorOpen || isDeleteBusy}
-                    >
-                      Módosítás
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.deleteButton}
-                      onClick={() => openDeleteModal(ebook)}
-                      disabled={isDeleting || isEditorOpen || isDeleteBusy}
-                    >
-                      {isDeleting ? "Törlés..." : "Törlés"}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+            {publishedEbooks.length > 0 ? (
+              <section className={styles.ebookGroup} aria-labelledby="published-ebooks-heading">
+                <h4 id="published-ebooks-heading" className={styles.ebookGroupTitle}>
+                  Publikált e-könyvek <span>({publishedEbooks.length})</span>
+                </h4>
+                <div className={styles.list}>
+                  {publishedEbooks.map((ebook, index) => renderEbookCard(ebook, index))}
+                </div>
+              </section>
+            ) : null}
           </div>
         )}
       </div>

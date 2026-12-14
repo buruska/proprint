@@ -30,6 +30,7 @@ function serializeAdminEbook(book: {
   epubUrl?: string;
   mobiUrl?: string;
   status?: string;
+  sortOrder?: number | null;
   createdAt?: Date | string | null;
 }) {
   const status = EBOOK_STATUS_VALUES.includes(book.status as EbookStatus)
@@ -46,8 +47,25 @@ function serializeAdminEbook(book: {
     mobiUrl: book.mobiUrl ?? "",
     status,
     statusLabel: EBOOK_STATUS_LABELS[status],
+    sortOrder: typeof book.sortOrder === "number" ? book.sortOrder : null,
     createdAt: book.createdAt ? new Date(book.createdAt).toISOString() : "",
   };
+}
+
+async function getNextPublishedSortOrder() {
+  const lastOrderedEbook = await EbookModel.findOne({
+    status: "published",
+    sortOrder: { $type: "number" },
+  })
+    .sort({ sortOrder: -1 })
+    .select("sortOrder")
+    .lean();
+
+  if (typeof lastOrderedEbook?.sortOrder === "number") {
+    return lastOrderedEbook.sortOrder + 1;
+  }
+
+  return EbookModel.countDocuments({ status: "published" });
 }
 
 export async function POST(request: Request) {
@@ -137,6 +155,10 @@ export async function POST(request: Request) {
 
   await connectToDatabase();
 
+  const sortOrder = payload.status === "published"
+    ? await getNextPublishedSortOrder()
+    : undefined;
+
   const createdEbook = await EbookModel.create({
     title: payload.title.trim(),
     author: payload.author.trim(),
@@ -145,9 +167,11 @@ export async function POST(request: Request) {
     epubUrl: payload.epubUrl.trim(),
     mobiUrl: payload.mobiUrl.trim(),
     status: payload.status,
+    ...(typeof sortOrder === "number" ? { sortOrder } : {}),
   });
 
   revalidatePath("/admin/ebooks");
+  revalidatePath("/books");
 
   return NextResponse.json(
     {

@@ -53,8 +53,8 @@ export default async function BooksPage() {
     EbookModel.find({
       status: "published",
     })
-      .select("title author coverImageUrl pdfUrl epubUrl mobiUrl status")
-      .sort({ createdAt: -1, title: 1 })
+      .select("title author coverImageUrl pdfUrl epubUrl mobiUrl status sortOrder createdAt")
+      .sort({ sortOrder: 1, createdAt: -1, title: 1 })
       .lean(),
   ]);
 

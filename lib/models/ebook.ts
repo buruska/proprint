@@ -40,6 +40,10 @@ const ebookSchema = new Schema(
       required: true,
       default: "draft",
     },
+    sortOrder: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,
