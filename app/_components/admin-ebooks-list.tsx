@@ -134,6 +134,21 @@ function sortAdminEbooks(items: AdminEbookListItem[]) {
   });
 }
 
+function putPublishedEbookAtTop(
+  items: AdminEbookListItem[],
+  ebook: AdminEbookListItem,
+) {
+  const remainingItems = items.filter((item) => item.id !== ebook.id);
+  const publishedItems = remainingItems.filter((item) => item.status === "published");
+  const draftItems = remainingItems.filter((item) => item.status === "draft");
+
+  return sortAdminEbooks([
+    ...draftItems,
+    { ...ebook, status: "published", sortOrder: 0 },
+    ...publishedItems.map((item, index) => ({ ...item, sortOrder: index + 1 })),
+  ]);
+}
+
 function createFormState(ebook?: AdminEbookListItem | null): EbookFormState {
   if (!ebook) {
     return INITIAL_FORM;
@@ -524,27 +539,38 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
           createdAt: new Date().toISOString(),
         };
 
-        setEbooks((current) => sortAdminEbooks([createdEbook, ...current]));
+        setEbooks((current) => form.status === "published"
+          ? putPublishedEbookAtTop(current, createdEbook)
+          : sortAdminEbooks([createdEbook, ...current]));
       } else {
-        setEbooks((current) =>
-          sortAdminEbooks(
-            current.map((ebook) =>
-              ebook.id === editingEbookId
-                ? {
-                    ...ebook,
-                    title: trimmedTitle,
-                    author: trimmedAuthor,
-                    coverImageUrl: trimmedCoverImageUrl,
-                    pdfUrl: trimmedPdfUrl,
-                    epubUrl: trimmedEpubUrl,
-                    mobiUrl: trimmedMobiUrl,
-                    status: form.status,
-                    sortOrder: payload?.ebook?.sortOrder ?? ebook.sortOrder,
-                  }
-                : ebook,
-            ),
-          ),
-        );
+        setEbooks((current) => {
+          const currentEbook = current.find((ebook) => ebook.id === editingEbookId);
+          const updatedEbook = currentEbook
+            ? {
+                ...currentEbook,
+                title: trimmedTitle,
+                author: trimmedAuthor,
+                coverImageUrl: trimmedCoverImageUrl,
+                pdfUrl: trimmedPdfUrl,
+                epubUrl: trimmedEpubUrl,
+                mobiUrl: trimmedMobiUrl,
+                status: form.status,
+                sortOrder: payload?.ebook?.sortOrder ?? currentEbook.sortOrder,
+              }
+            : null;
+
+          if (!updatedEbook) {
+            return current;
+          }
+
+          if (form.status === "published" && currentEbook?.status !== "published") {
+            return putPublishedEbookAtTop(current, updatedEbook);
+          }
+
+          return sortAdminEbooks(current.map((ebook) =>
+            ebook.id === editingEbookId ? updatedEbook : ebook,
+          ));
+        });
       }
 
       setFeedback(
@@ -589,15 +615,21 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
         return;
       }
 
-      setEbooks((current) => sortAdminEbooks(current.map((item) =>
-        item.id === ebook.id
-          ? {
-              ...item,
-              status: nextStatus,
-              sortOrder: payload?.ebook?.sortOrder ?? item.sortOrder,
-            }
-          : item,
-      )));
+      setEbooks((current) => {
+        const updatedEbook = {
+          ...ebook,
+          status: nextStatus,
+          sortOrder: payload?.ebook?.sortOrder ?? ebook.sortOrder,
+        };
+
+        if (nextStatus === "published") {
+          return putPublishedEbookAtTop(current, updatedEbook);
+        }
+
+        return sortAdminEbooks(current.map((item) =>
+          item.id === ebook.id ? updatedEbook : item,
+        ));
+      });
       setFeedback(nextStatus === "published"
         ? "Az e-könyv publikálva lett."
         : "Az e-könyv vázlatba került.");

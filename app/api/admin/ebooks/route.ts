@@ -10,6 +10,7 @@ import {
 } from "@/lib/ebook-status";
 import { connectToDatabase } from "@/lib/mongodb";
 import { EbookModel } from "@/lib/models/ebook";
+import { preparePublishedListForNewTopBook } from "@/lib/ebook-order";
 
 type CreatePayload = {
   title?: unknown;
@@ -50,22 +51,6 @@ function serializeAdminEbook(book: {
     sortOrder: typeof book.sortOrder === "number" ? book.sortOrder : null,
     createdAt: book.createdAt ? new Date(book.createdAt).toISOString() : "",
   };
-}
-
-async function getNextPublishedSortOrder() {
-  const lastOrderedEbook = await EbookModel.findOne({
-    status: "published",
-    sortOrder: { $type: "number" },
-  })
-    .sort({ sortOrder: -1 })
-    .select("sortOrder")
-    .lean();
-
-  if (typeof lastOrderedEbook?.sortOrder === "number") {
-    return lastOrderedEbook.sortOrder + 1;
-  }
-
-  return EbookModel.countDocuments({ status: "published" });
 }
 
 export async function POST(request: Request) {
@@ -156,7 +141,7 @@ export async function POST(request: Request) {
   await connectToDatabase();
 
   const sortOrder = payload.status === "published"
-    ? await getNextPublishedSortOrder()
+    ? await preparePublishedListForNewTopBook()
     : undefined;
 
   const createdEbook = await EbookModel.create({
