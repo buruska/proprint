@@ -1,4 +1,5 @@
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 import mongoose from "mongoose";
 
@@ -60,6 +61,46 @@ export async function uploadBufferToStorage({
     uploadStream.once("finish", () => resolve());
     uploadStream.end(buffer);
   });
+
+  return fileId.toString();
+}
+
+type UploadStreamParams = Omit<UploadBufferParams, "buffer"> & {
+  stream: Readable;
+};
+
+export async function uploadStreamToStorage({
+  bucketName,
+  stream,
+  filename,
+  contentType,
+  metadata,
+}: UploadStreamParams) {
+  const fileId = new mongoose.Types.ObjectId();
+  const bucket = getBucket(bucketName);
+
+  try {
+    await pipeline(
+      stream,
+      bucket.openUploadStreamWithId(fileId, filename, {
+        metadata: {
+          ...metadata,
+          contentType,
+        },
+      }),
+    );
+  } catch (error) {
+    const database = mongoose.connection.db;
+
+    if (database) {
+      await Promise.all([
+        database.collection(`${bucketName}.files`).deleteOne({ _id: fileId }),
+        database.collection(`${bucketName}.chunks`).deleteMany({ files_id: fileId }),
+      ]).catch(() => undefined);
+    }
+
+    throw error;
+  }
 
   return fileId.toString();
 }

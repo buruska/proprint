@@ -38,6 +38,7 @@ type EbookFileFormat = "pdf" | "epub" | "mobi";
 
 const COMPRESSIBLE_COVER_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_COVER_UPLOAD_SIZE = 5 * 1024 * 1024;
+const MAX_EBOOK_UPLOAD_SIZE = 50 * 1024 * 1024;
 const NEW_EBOOK_ID = "__new__";
 const INITIAL_FORM: EbookFormState = {
   title: "",
@@ -310,28 +311,83 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
       return;
     }
 
+    if (file.size > MAX_EBOOK_UPLOAD_SIZE) {
+      setModalError("Az e-könyv fájl legfeljebb 50 MB méretű lehet.");
+      event.target.value = "";
+      return;
+    }
+
     setModalError("");
     setUploadMessage("");
     setUploadingFormat(format);
 
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("format", format);
+    let uploadId = "";
+    let uploadCompleted = false;
 
-      const response = await fetch("/api/admin/uploads/ebook-file", {
+    try {
+      const initResponse = await fetch("/api/admin/uploads/ebook-file/chunked", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          format,
+          fileName: file.name,
+          totalSize: file.size,
+        }),
       });
 
-      const payload = (await response.json().catch(() => null)) as
+      const initPayload = (await initResponse.json().catch(() => null)) as
+        | { message?: string; uploadId?: string; chunkSize?: number; totalChunks?: number }
+        | null;
+
+      if (
+        !initResponse.ok ||
+        !initPayload?.uploadId ||
+        !initPayload.chunkSize ||
+        !initPayload.totalChunks
+      ) {
+        throw new Error(initPayload?.message ?? "A fájl feltöltését nem sikerült elindítani.");
+      }
+
+      uploadId = initPayload.uploadId;
+
+      for (let chunkIndex = 0; chunkIndex < initPayload.totalChunks; chunkIndex += 1) {
+        const start = chunkIndex * initPayload.chunkSize;
+        const chunk = file.slice(start, Math.min(start + initPayload.chunkSize, file.size));
+        const chunkFormData = new FormData();
+        chunkFormData.append("uploadId", uploadId);
+        chunkFormData.append("chunkIndex", String(chunkIndex));
+        chunkFormData.append("file", chunk, file.name);
+
+        const chunkResponse = await fetch("/api/admin/uploads/ebook-file/chunked", {
+          method: "PUT",
+          body: chunkFormData,
+        });
+        const chunkPayload = (await chunkResponse.json().catch(() => null)) as
+          | { message?: string }
+          | null;
+
+        if (!chunkResponse.ok) {
+          throw new Error(chunkPayload?.message ?? "A fájl egyik részét nem sikerült feltölteni.");
+        }
+
+        const uploadedBytes = Math.min(start + chunk.size, file.size);
+        setUploadMessage(`Feltöltés folyamatban: ${Math.round((uploadedBytes / file.size) * 100)}%`);
+      }
+
+      const completeResponse = await fetch("/api/admin/uploads/ebook-file/chunked", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uploadId }),
+      });
+      const payload = (await completeResponse.json().catch(() => null)) as
         | { message?: string; url?: string }
         | null;
 
-      if (!response.ok || !payload?.url) {
-        setModalError(payload?.message ?? "A fájl feltöltése nem sikerült.");
-        return;
+      if (!completeResponse.ok || !payload?.url) {
+        throw new Error(payload?.message ?? "A fájl összeállítása nem sikerült.");
       }
+
+      uploadCompleted = true;
 
       if (format === "pdf") {
         updateField("pdfUrl", payload.url);
@@ -346,9 +402,22 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
       }
 
       setUploadMessage(payload.message ?? "A fájl sikeresen feltöltve.");
-    } catch {
-      setModalError("Hálózati hiba történt a fájl feltöltése közben.");
+    } catch (error) {
+      setModalError(
+        error instanceof Error
+          ? error.message
+          : "Hálózati hiba történt a fájl feltöltése közben.",
+      );
     } finally {
+      if (uploadId && !uploadCompleted) {
+        await fetch("/api/admin/uploads/ebook-file/chunked", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uploadId }),
+          keepalive: true,
+        }).catch(() => undefined);
+      }
+
       event.target.value = "";
       setUploadingFormat("");
     }
