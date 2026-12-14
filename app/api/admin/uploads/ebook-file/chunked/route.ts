@@ -26,27 +26,27 @@ const UPLOAD_PARTS_COLLECTION = "ebookuploadparts";
 
 const FORMAT_CONFIG: Record<ManagedEbookFormat, {
   bucketName: UploadBucketName;
-  extension: string;
+  extensions: string[];
   contentType: string;
   label: string;
 }> = {
   pdf: {
     bucketName: "ebook-pdf",
-    extension: "pdf",
+    extensions: ["pdf"],
     contentType: "application/pdf",
     label: "PDF",
   },
   epub: {
     bucketName: "ebook-epub",
-    extension: "epub",
+    extensions: ["epub"],
     contentType: "application/epub+zip",
     label: "EPUB",
   },
   mobi: {
     bucketName: "ebook-mobi",
-    extension: "mobi",
+    extensions: ["mobi", "opf"],
     contentType: "application/x-mobipocket-ebook",
-    label: "MOBI",
+    label: "MOBI/OPF",
   },
 };
 
@@ -236,7 +236,7 @@ export async function POST(request: Request) {
   const extension = path.extname(payload.fileName).toLowerCase().replace(/^\./, "");
   const format = payload.format;
 
-  if (extension && extension !== FORMAT_CONFIG[format].extension) {
+  if (extension && !FORMAT_CONFIG[format].extensions.includes(extension)) {
     return NextResponse.json(
       { message: `Csak ${FORMAT_CONFIG[format].label} formátumú fájl tölthető fel ebbe a mezőbe.` },
       { status: 400 },
@@ -395,7 +395,14 @@ export async function PATCH(request: Request) {
   }
 
   const config = FORMAT_CONFIG[session.format];
-  const fileName = `${Date.now()}-${randomUUID()}.${config.extension}`;
+  const originalExtension = path.extname(session.originalName).toLowerCase().replace(/^\./, "");
+  const extension = config.extensions.includes(originalExtension)
+    ? originalExtension
+    : config.extensions[0];
+  const fileName = `${Date.now()}-${randomUUID()}.${extension}`;
+  const contentType = session.format === "mobi" && extension === "opf"
+    ? "application/oebps-package+xml"
+    : config.contentType;
   const uploadSessionId = session._id;
   const expectedChunkCount = session.totalChunks;
 
@@ -430,7 +437,7 @@ export async function PATCH(request: Request) {
       bucketName: config.bucketName,
       stream: Readable.from(readChunks()),
       filename: fileName,
-      contentType: config.contentType,
+      contentType,
       metadata: {
         originalName: session.originalName,
         format: session.format,

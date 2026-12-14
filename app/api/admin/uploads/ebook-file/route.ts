@@ -41,25 +41,30 @@ const FORMAT_CONFIG: Record<ManagedEbookFormat, {
   },
   mobi: {
     bucketName: "ebook-mobi",
-    extensions: ["mobi"],
-    mimeTypes: ["application/x-mobipocket-ebook", "application/octet-stream", ""],
+    extensions: ["mobi", "opf"],
+    mimeTypes: [
+      "application/x-mobipocket-ebook",
+      "application/oebps-package+xml",
+      "application/octet-stream",
+      "",
+    ],
     contentType: "application/x-mobipocket-ebook",
-    label: "MOBI",
+    label: "MOBI/OPF",
   },
 };
 
 function getFileExtension(file: File, format: ManagedEbookFormat) {
   const config = FORMAT_CONFIG[format];
-  const mimeType = file.type.trim().toLowerCase();
-
-  if (config.mimeTypes.includes(mimeType)) {
-    return config.extensions[0];
-  }
-
   const originalExtension = path.extname(file.name).toLowerCase().replace(/^\./, "");
 
   if (config.extensions.includes(originalExtension)) {
     return originalExtension;
+  }
+
+  const mimeType = file.type.trim().toLowerCase();
+
+  if (config.mimeTypes.includes(mimeType)) {
+    return config.extensions[0];
   }
 
   return "";
@@ -133,7 +138,9 @@ export async function POST(request: Request) {
     bucketName: FORMAT_CONFIG[format].bucketName,
     buffer: fileBuffer,
     filename: fileName,
-    contentType: FORMAT_CONFIG[format].contentType,
+    contentType: format === "mobi" && extension === "opf"
+      ? "application/oebps-package+xml"
+      : FORMAT_CONFIG[format].contentType,
     metadata: {
       originalName: file.name,
       format,

@@ -444,7 +444,7 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
     }
 
     if (!trimmedPdfUrl && !trimmedEpubUrl && !trimmedMobiUrl) {
-      setModalError("A PDF, EPUB és MOBI fájlok közül legalább egyet fel kell tölteni.");
+      setModalError("A PDF, EPUB és MOBI/OPF fájlok közül legalább egyet fel kell tölteni.");
       return;
     }
 
@@ -633,7 +633,7 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
                       ) : null}
                       {ebook.mobiUrl ? (
                         <a href={ebook.mobiUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>
-                          MOBI
+                          MOBI/OPF
                         </a>
                       ) : null}
                     </div>
@@ -741,7 +741,7 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
                     A JPEG, PNG és WEBP képeket feltöltés előtt automatikusan optimalizáljuk. A végleges fájl legfeljebb 5 MB lehet.
                   </span>
                   <span className={styles.hint}>
-                    A PDF, EPUB és MOBI fájlok közül legalább egy feltöltése kötelező.
+                    A PDF, EPUB és MOBI/OPF fájlok közül legalább egy feltöltése kötelező.
                   </span>
                   {form.coverImageUrl ? (
                     <div className={styles.coverPreview}>
@@ -794,27 +794,27 @@ export function AdminEbooksList({ ebooks: initialEbooks }: { ebooks: AdminEbookL
                 </label>
 
                 <label className={styles.field}>
-                  <span>MOBI</span>
+                  <span>MOBI/OPF</span>
                   <input
                     type="file"
-                    accept=".mobi,application/x-mobipocket-ebook"
+                    accept=".mobi,.opf,application/x-mobipocket-ebook,application/oebps-package+xml"
                     onChange={(event) => {
                       void handleFileUpload("mobi", event);
                     }}
                     className={`${styles.input} ${styles.fileInput}`}
                     disabled={isEditorBusy}
                   />
-                  <span className={styles.fileStatus}>{form.mobiUrl ? "MOBI feltöltve" : "Még nincs MOBI fájl"}</span>
+                  <span className={styles.fileStatus}>{form.mobiUrl ? "MOBI/OPF feltöltve" : "Még nincs MOBI/OPF fájl"}</span>
                   {form.mobiUrl ? (
                     <a href={form.mobiUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>
-                      MOBI megnyitása
+                      MOBI/OPF megnyitása
                     </a>
                   ) : null}
                 </label>
               </div>
 
               {uploadingFormat ? (
-                <p className={styles.info}>{`${uploadingFormat.toUpperCase()} fájl feltöltése folyamatban...`}</p>
+                <p className={styles.info}>{`${uploadingFormat === "mobi" ? "MOBI/OPF" : uploadingFormat.toUpperCase()} fájl feltöltése folyamatban...`}</p>
               ) : null}
               {isUploadingCover ? <p className={styles.info}>A borítókép feltöltése folyamatban...</p> : null}
               {uploadMessage ? <p className={styles.info}>{uploadMessage}</p> : null}

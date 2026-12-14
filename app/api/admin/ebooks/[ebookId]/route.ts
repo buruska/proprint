@@ -126,7 +126,7 @@ export async function PATCH(
   if ("mobiUrl" in payload) {
     if (typeof payload.mobiUrl !== "string") {
       return NextResponse.json(
-        { message: "A MOBI mező értéke érvénytelen." },
+        { message: "A MOBI/OPF mező értéke érvénytelen." },
         { status: 400 },
       );
     }
@@ -154,7 +154,7 @@ export async function PATCH(
 
   if (!nextPdfUrl && !nextEpubUrl && !nextMobiUrl) {
     return NextResponse.json(
-      { message: "A PDF, EPUB és MOBI fájlok közül legalább egy feltöltése kötelező." },
+      { message: "A PDF, EPUB és MOBI/OPF fájlok közül legalább egy feltöltése kötelező." },
       { status: 400 },
     );
   }

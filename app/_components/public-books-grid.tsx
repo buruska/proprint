@@ -362,7 +362,7 @@ export function PublicBooksGrid({ books, ebooks }: PublicBooksGridProps) {
                             ) : null}
                             {ebook.mobiUrl ? (
                               <a href={ebook.mobiUrl} target="_blank" rel="noreferrer" className={styles.ebookLink}>
-                                MOBI
+                                MOBI/OPF
                               </a>
                             ) : null}
                           </div>

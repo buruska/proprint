@@ -248,7 +248,7 @@ export function AdminEbooksManager({ initialEbooks }: { initialEbooks: AdminEboo
     }
 
     if (!form.pdfUrl.trim() || !form.epubUrl.trim() || !form.mobiUrl.trim()) {
-      setError("A PDF, EPUB és MOBI fájlok feltöltése egyaránt kötelező.");
+      setError("A PDF, EPUB és MOBI/OPF fájlok feltöltése egyaránt kötelező.");
       return;
     }
 
@@ -401,22 +401,22 @@ export function AdminEbooksManager({ initialEbooks }: { initialEbooks: AdminEboo
             </label>
 
             <label className={styles.field}>
-              <span>MOBI</span>
+              <span>MOBI/OPF</span>
               <input
                 type="file"
-                accept=".mobi,application/x-mobipocket-ebook"
+                accept=".mobi,.opf,application/x-mobipocket-ebook,application/oebps-package+xml"
                 onChange={(event) => {
                   void handleFileUpload("mobi", event);
                 }}
                 className={`${styles.input} ${styles.fileInput}`}
                 disabled={isBusy}
               />
-              <span className={styles.fileStatus}>{form.mobiUrl ? "MOBI feltöltve" : "Még nincs MOBI fájl"}</span>
+              <span className={styles.fileStatus}>{form.mobiUrl ? "MOBI/OPF feltöltve" : "Még nincs MOBI/OPF fájl"}</span>
             </label>
           </div>
 
           {uploadingFormat ? (
-            <p className={styles.info}>{`${uploadingFormat.toUpperCase()} fájl feltöltése folyamatban...`}</p>
+            <p className={styles.info}>{`${uploadingFormat === "mobi" ? "MOBI/OPF" : uploadingFormat.toUpperCase()} fájl feltöltése folyamatban...`}</p>
           ) : null}
           {isUploadingCover ? <p className={styles.info}>A borítókép feltöltése folyamatban...</p> : null}
           {uploadMessage ? <p className={styles.info}>{uploadMessage}</p> : null}
@@ -460,7 +460,7 @@ export function AdminEbooksManager({ initialEbooks }: { initialEbooks: AdminEboo
                   <div className={styles.fileLinks}>
                     <a href={ebook.pdfUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>PDF</a>
                     <a href={ebook.epubUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>EPUB</a>
-                    <a href={ebook.mobiUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>MOBI</a>
+                    <a href={ebook.mobiUrl} target="_blank" rel="noreferrer" className={styles.fileLink}>MOBI/OPF</a>
                   </div>
                 </div>
               </article>

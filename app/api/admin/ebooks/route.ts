@@ -113,14 +113,14 @@ export async function POST(request: Request) {
 
   if (typeof payload.mobiUrl !== "string") {
     return NextResponse.json(
-      { message: "A MOBI mező értéke érvénytelen." },
+      { message: "A MOBI/OPF mező értéke érvénytelen." },
       { status: 400 },
     );
   }
 
   if (!payload.pdfUrl.trim() && !payload.epubUrl.trim() && !payload.mobiUrl.trim()) {
     return NextResponse.json(
-      { message: "A PDF, EPUB és MOBI fájlok közül legalább egy feltöltése kötelező." },
+      { message: "A PDF, EPUB és MOBI/OPF fájlok közül legalább egy feltöltése kötelező." },
       { status: 400 },
     );
   }
