@@ -79,6 +79,7 @@ export function PublicBooksGrid({ books, ebooks }: PublicBooksGridProps) {
     FILTER_OPTIONS.map((option) => option.value),
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [ebookSearchQuery, setEbookSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortValue>("publication-date");
   const [isEbooksModalOpen, setIsEbooksModalOpen] = useState(false);
   const [isOrderSuccessDismissed, setIsOrderSuccessDismissed] = useState(false);
@@ -162,6 +163,18 @@ export function PublicBooksGrid({ books, ebooks }: PublicBooksGridProps) {
 
     return nextBooks;
   }, [activeFilters, books, searchQuery, sortBy]);
+
+  const filteredEbooks = useMemo(() => {
+    const normalizedQuery = normalizeSearchValue(ebookSearchQuery);
+
+    if (!normalizedQuery) {
+      return ebooks;
+    }
+
+    return ebooks.filter((ebook) =>
+      normalizeSearchValue(`${ebook.title} ${ebook.author}`).includes(normalizedQuery),
+    );
+  }, [ebookSearchQuery, ebooks]);
 
   function toggleFilter(filter: VisibleBookStatus) {
     setActiveFilters((current) =>
@@ -308,42 +321,61 @@ export function PublicBooksGrid({ books, ebooks }: PublicBooksGridProps) {
             {ebooks.length === 0 ? (
               <p className={styles.modalText}>Jelenleg nincs elérhető e-könyv a kínálatban.</p>
             ) : (
-              <div className={styles.ebooksList}>
-                {ebooks.map((ebook) => (
-                  <article key={ebook.id} className={styles.ebookCard}>
-                    <div className={styles.ebookCoverWrap}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={ebook.coverImageUrl || "/book-placeholder.svg"}
-                        alt={`${ebook.title} borító`}
-                        className={styles.ebookCover}
-                      />
-                    </div>
+              <>
+                <label className={styles.ebooksSearchField}>
+                  <span>Keresés cím vagy szerző alapján</span>
+                  <input
+                    type="search"
+                    value={ebookSearchQuery}
+                    onChange={(event) => setEbookSearchQuery(event.target.value)}
+                    placeholder="Kezdd el beírni a címet vagy a szerzőt"
+                    className={styles.ebooksSearchInput}
+                  />
+                </label>
 
-                    <div className={styles.ebookMeta}>
-                      <p className={styles.ebookAuthor}>{ebook.author || "Szerző nélkül"}</p>
-                      <h3 className={styles.ebookTitle}>{ebook.title}</h3>
-                      <div className={styles.ebookFormats}>
-                        {ebook.pdfUrl ? (
-                          <a href={ebook.pdfUrl} target="_blank" rel="noreferrer" className={styles.ebookLink}>
-                            PDF
-                          </a>
-                        ) : null}
-                        {ebook.epubUrl ? (
-                          <a href={ebook.epubUrl} target="_blank" rel="noreferrer" className={styles.ebookLink}>
-                            EPUB
-                          </a>
-                        ) : null}
-                        {ebook.mobiUrl ? (
-                          <a href={ebook.mobiUrl} target="_blank" rel="noreferrer" className={styles.ebookLink}>
-                            MOBI
-                          </a>
-                        ) : null}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
+                {filteredEbooks.length > 0 ? (
+                  <div className={styles.ebooksList}>
+                    {filteredEbooks.map((ebook) => (
+                      <article key={ebook.id} className={styles.ebookCard}>
+                        <div className={styles.ebookCoverWrap}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={ebook.coverImageUrl || "/book-placeholder.svg"}
+                            alt={`${ebook.title} borító`}
+                            className={styles.ebookCover}
+                          />
+                        </div>
+
+                        <div className={styles.ebookMeta}>
+                          <p className={styles.ebookAuthor}>{ebook.author || "Szerző nélkül"}</p>
+                          <h3 className={styles.ebookTitle}>{ebook.title}</h3>
+                          <div className={styles.ebookFormats}>
+                            {ebook.pdfUrl ? (
+                              <a href={ebook.pdfUrl} target="_blank" rel="noreferrer" className={styles.ebookLink}>
+                                PDF
+                              </a>
+                            ) : null}
+                            {ebook.epubUrl ? (
+                              <a href={ebook.epubUrl} target="_blank" rel="noreferrer" className={styles.ebookLink}>
+                                EPUB
+                              </a>
+                            ) : null}
+                            {ebook.mobiUrl ? (
+                              <a href={ebook.mobiUrl} target="_blank" rel="noreferrer" className={styles.ebookLink}>
+                                MOBI
+                              </a>
+                            ) : null}
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className={styles.ebooksEmptyState} role="status">
+                    Nincs a keresésnek megfelelő e-könyv.
+                  </p>
+                )}
+              </>
             )}
           </div>
         </div>

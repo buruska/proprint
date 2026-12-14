@@ -321,9 +321,34 @@
   width: min(760px, 100%);
   max-height: calc(100vh - 48px);
   max-height: calc(100dvh - 48px);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   overflow: hidden;
   text-align: left;
+}
+
+.ebooksSearchField {
+  display: grid;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ebooksSearchField span {
+  font-size: 0.92rem;
+}
+
+.ebooksSearchInput {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid rgba(7, 59, 58, 0.18);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text);
+}
+
+.ebooksSearchInput:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 
 .ebooksList {
@@ -333,6 +358,13 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+}
+
+.ebooksEmptyState {
+  margin: 0;
+  padding: 20px 0;
+  color: var(--text-soft);
+  text-align: center;
 }
 
 .ebookCard {
