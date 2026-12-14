@@ -157,11 +157,52 @@
 }
 
 .fileLink {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 26px;
+  padding: 0 9px;
   border: 1px solid rgba(15, 118, 110, 0.2);
   background: rgba(217, 240, 237, 0.72);
+  border-radius: 999px;
   color: var(--teal-deep);
+  font-size: 0.76rem;
+  line-height: 1;
+}
+
+:global(.admin-card) .cardActions .statusButton,
+:global(.admin-card) .cardActions .orderButton,
+:global(.admin-card) .cardActions .editButton,
+:global(.admin-card) .cardActions .deleteButton {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 0.76rem;
+  line-height: 1.1;
+}
+
+:global(.admin-card) .cardActions .statusButton {
+  border-color: #b7ddd5;
+  background: #e4f3ef;
+  color: #11675f;
+}
+
+:global(.admin-card) .cardActions .orderButton {
+  min-width: 38px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-color: #d3dce7;
+  background: #eef2f7;
+  color: #41546b;
+}
+
+:global(.admin-card) .cardActions .editButton {
+  border-color: #c9d8f2;
+  background: #eaf1fc;
+  color: #315a96;
+}
+
+:global(.admin-card) .cardActions .deleteButton {
+  border-color: #f0c3c0;
+  background: #fff0ef;
+  color: #ad302a;
 }
 
 .primaryButton:hover,
@@ -294,13 +335,14 @@
 .fileLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .cardActions {
-  display: grid;
-  gap: 10px;
-  justify-items: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
 
 .modalBackdrop {
@@ -367,8 +409,10 @@
   }
 
   .cardActions {
+    display: grid;
     grid-column: 1 / -1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: stretch;
   }
 }
 
